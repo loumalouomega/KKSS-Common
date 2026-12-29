@@ -1,0 +1,26 @@
+{
+  "name": "kkss-common",
+  "version": "1.0.1",
+  "description": "Rust and WebAssembly numeric and polygon kernels for KKSS",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loumalouomega/KKSS-Common.git",
+    "directory": "npm"
+  },
+  "engines": { "node": ">=22.12" },
+  "files": ["*.js", "*.d.ts", "common.wasm", "LICENSE"],
+  "types": "./node.d.ts",
+  "exports": {
+    ".": {
+      "browser": "./web.js",
+      "node": "./node.js",
+      "default": "./web.js"
+    },
+    "./node": "./node.js",
+    "./web": "./web.js",
+    "./common.wasm": "./common.wasm"
+  },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" }
+}

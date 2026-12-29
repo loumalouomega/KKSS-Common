@@ -1,0 +1,20 @@
+[package]
+name = "kkss-common"
+version = "1.0.1"
+edition = "2021"
+license = "MIT"
+description = "Numerical and planar geometry kernels for the KKSS family"
+repository = "https://github.com/loumalouomega/KKSS-Common"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+wasm-api = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

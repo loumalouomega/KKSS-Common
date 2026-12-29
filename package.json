@@ -9,9 +9,13 @@
     "test": "vitest run test/",
     "docs:dev": "vitepress dev doc",
     "docs:build": "vitepress build doc && vitest run checks/site.test.mjs",
-    "docs:preview": "vitepress preview doc"
+    "docs:preview": "vitepress preview doc",
+    "build": "node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test:package": "node scripts/pack-test.mjs"
   },
   "devDependencies": {
+    "playwright-core": "1.66.1",
     "vitepress": "2.0.0-alpha.21",
     "vitest": "5.1.2"
   }

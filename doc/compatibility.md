@@ -12,7 +12,7 @@ The Vitest suite reads [numeric-vectors.json](https://github.com/loumalouomega/K
 | Hypotenuse | 1e300, 1e300, 0 | A finite length | Squaring before scaling can overflow. |
 | Hypotenuse | NaN, +∞, 0 | +∞ | Infinity takes precedence in JavaScript. |
 
-The tests characterize JavaScript behavior. A future Wasm implementation should consume the same vectors and report any intentional differences separately.
+Vitest compares the reference results with both JavaScript and the compiled Wasm functions. A separate suite checks malformed offsets, non-finite inputs, memory growth and output ownership across repeated calls.
 
 ## Signed area
 

@@ -1,0 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8' });
+const metadata = JSON.parse(cargo('metadata', '--locked', '--no-deps', '--format-version', '1'));
+const pkg = JSON.parse(readFileSync('npm/package.json', 'utf8'));
+if (pkg.version !== metadata.packages[0].version) throw Error('Rust and npm versions differ');
+const target = 'wasm32-unknown-unknown';
+cargo('build', '--locked', '--release', '--target', target, '--features', 'wasm-api');
+copyFileSync(join(metadata.target_directory, target, 'release/kkss_common.wasm'), 'npm/common.wasm');
+copyFileSync('LICENSE', 'npm/LICENSE');

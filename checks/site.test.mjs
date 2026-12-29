@@ -7,6 +7,7 @@ it.each([
   ['index', 'Shared geometry and numerical tools'],
   ['getting-started', 'Run the Vitest suite'],
   ['compatibility', 'Boundary selection'],
+  ['releasing', 'Publishing to npm'],
   ['port-study', 'First shared Rust and Wasm kernels'],
 ])('renders %s with the project base path', (page, heading) => {
   const html = readFileSync(new URL(page + '.html', dist), 'utf8');
