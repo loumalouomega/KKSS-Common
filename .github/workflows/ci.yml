@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [master, kkss.dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: common-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-docs:
+    name: Vitest and manual
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run docs:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kkss-common-docs
+          path: doc/.vitepress/dist/
+          if-no-files-found: error
+
+  geometry:
+    name: Pinned geometry probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # Keep the application revision in sync with study/probe.mjs. Resolve
+      # each dependency from that tree, independent of upstream branch changes.
+      - uses: actions/checkout@v7
+        with:
+          repository: loumalouomega/KKSS
+          ref: 71cde79c5550e42083a8d6205fbc538603c34568
+          path: sources
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/main/services/workflows/fieldDifferences.ts
+            /app/main/services/workflows/nonmatchingInterface.ts
+      - name: Read pinned submodule revisions
+        id: pins
+        working-directory: sources
+        run: |
+          for name in cad mesh problemtypes; do
+            echo "$name=$(git rev-parse HEAD:$name)" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/checkout@v7
+        with:
+          repository: loumalouomega/CAD-Preview
+          ref: ${{ steps.pins.outputs.cad }}
+          path: sources/cad
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/csgModel.ts
+            /src/loopNesting.ts
+      - uses: actions/checkout@v7
+        with:
+          repository: loumalouomega/VSCode-MDPA-Preview
+          ref: ${{ steps.pins.outputs.mesh }}
+          path: sources/mesh
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/parser/selectionCore.ts
+            /src/sections/analysis.ts
+            /src/sections/profile.ts
+      - uses: actions/checkout@v7
+        with:
+          repository: loumalouomega/KKSS-Problemtypes
+          ref: ${{ steps.pins.outputs.problemtypes }}
+          path: sources/problemtypes
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /src/problemtype/sections/analysis.ts
+            /src/problemtype/sections/profile.ts
+      - run: node study/probe.mjs sources

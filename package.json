@@ -1,0 +1,18 @@
+{
+  "name": "kkss-common-development",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run test/",
+    "docs:dev": "vitepress dev doc",
+    "docs:build": "vitepress build doc && vitest run checks/site.test.mjs",
+    "docs:preview": "vitepress preview doc"
+  },
+  "devDependencies": {
+    "vitepress": "2.0.0-alpha.21",
+    "vitest": "5.1.2"
+  }
+}
