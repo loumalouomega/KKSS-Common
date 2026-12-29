@@ -7,7 +7,7 @@ KKSS-Common provides a Rust library and a JavaScript package with a bundled Wasm
 Download **kkss-common-npm** from a successful GitHub Actions run. Unzip the artifact and install the tarball from your application directory. After publication you can also install the matching version from the registry.
 
 ```sh
-npm install ./kkss-common-1.0.2.tgz
+npm install ./kkss-common-1.0.3.tgz
 ```
 
 In Node.js 22.12 or newer, try a counterclockwise rectangle.
