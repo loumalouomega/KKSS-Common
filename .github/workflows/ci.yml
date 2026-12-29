@@ -31,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:package
+      - name: Check npm publication from the local archive
+        run: npm publish ./kkss-common-*.tgz --dry-run --ignore-scripts --access public
       - run: npm run docs:build
       - uses: actions/upload-artifact@v7
         with:
@@ -129,13 +131,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: kkss-common-npm
-          path: release
       - name: Verify release tag, master ancestry and package identity
         shell: bash
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git merge-base --is-ancestor HEAD origin/master
-          tarball="release/kkss-common-$GITHUB_REF_NAME.tgz"
+          tarball="./kkss-common-$GITHUB_REF_NAME.tgz"
+          echo "TARBALL=$tarball" >> "$GITHUB_ENV"
           tar -xOf "$tarball" package/package.json | node -e '
             const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             if (pkg.name !== "kkss-common" || pkg.version !== process.env.GITHUB_REF_NAME || pkg.private) {
@@ -147,4 +149,4 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo "::error::Missing NPM_TOKEN"; exit 1; }
-          npm publish "release/kkss-common-$GITHUB_REF_NAME.tgz" --ignore-scripts --access public --provenance
+          npm publish "$TARBALL" --ignore-scripts --access public --provenance

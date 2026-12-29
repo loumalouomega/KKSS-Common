@@ -1,6 +1,6 @@
 {
   "name": "kkss-common",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Rust and WebAssembly numeric and polygon kernels for KKSS",
   "type": "module",
   "license": "MIT",
