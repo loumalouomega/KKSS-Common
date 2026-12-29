@@ -1,0 +1,15 @@
+:root {
+  --vp-c-brand-1: #006f72;
+  --vp-c-brand-2: #006062;
+  --vp-c-brand-3: #00797c;
+  --vp-c-brand-soft: rgb(0 154 157 / 12%);
+  --vp-home-hero-image-width: 256px;
+  --vp-home-hero-image-height: 256px;
+}
+
+.dark {
+  --vp-c-brand-1: #50ddd3;
+  --vp-c-brand-2: #28c6bc;
+  --vp-c-brand-3: #00797c;
+  --vp-c-brand-soft: rgb(80 221 211 / 12%);
+}

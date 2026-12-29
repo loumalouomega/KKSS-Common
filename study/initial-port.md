@@ -21,7 +21,7 @@ The checked master heads of CAD (`ca03c82`) and Problemtypes (`0414d4f`) have th
 
 ### What is actually duplicated?
 
-The [inventory](inventory.py) compares Git blob IDs across tracked `.ts`, `.mjs` and `.rs` files. It found **14 identical pairs, 2,801 extra physical lines** including comments and declarations. All identical pairs were TypeScript. This is a lower bound on duplication and an upper bound on lines removable from those pairs. The totals exclude partial matches, generated runtime copies and other extensions.
+The [inventory](https://github.com/loumalouomega/KKSS-Common/blob/master/study/inventory.py) compares Git blob IDs across tracked `.ts`, `.mjs` and `.rs` files. It found **14 identical pairs, 2,801 extra physical lines** including comments and declarations. All identical pairs were TypeScript. This is a lower bound on duplication and an upper bound on lines removable from those pairs. The totals exclude partial matches, generated runtime copies and other extensions.
 
 | Owners | Identical files | Extra lines | Decision |
 | --- | ---: | ---: | --- |
@@ -47,7 +47,7 @@ The scan found **18 top-level `hypot3` definitions with seven distinct body text
 
 There are also five `js_min`, four `js_max` and four `js_round` definitions, plus CAD's `round`. Target the signed-zero-aware min/max pair first. Keep casts, saturation and intentional zero normalization at call sites. In particular `mesh/display.rs` returns an integer, while `field_calc.rs` returns a float. Inspect both operands on equal-zero ties in `cell_locator.rs` before migrating it.
 
-The [31 numeric vectors](numeric-vectors.json) record the Node 24 JavaScript reference as strings to preserve negative zero and non-finite values. Examples from the probe follow. These compare formulas in JavaScript, without claiming native Rust parity or a user-visible defect.
+The [31 numeric vectors](https://github.com/loumalouomega/KKSS-Common/blob/master/study/numeric-vectors.json) record the Node 24 JavaScript reference as strings to preserve negative zero and non-finite values. Examples from the probe follow. These compare formulas in JavaScript, without claiming native Rust parity or a user-visible defect.
 
 | Input | JavaScript reference | Alternative arithmetic |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Test `round`, `min` and `max` with exact signed-zero comparisons and NaN classif
 
 ### First npm operation — signed areas of many rings
 
-The [probe](probe.mjs) ran seven polygons through six actual TypeScript functions. All 42 checks agreed after accounting for a factor of two.
+The [probe](https://github.com/loumalouomega/KKSS-Common/blob/master/study/probe.mjs) ran seven polygons through six actual TypeScript functions. All 42 checks agreed after accounting for a factor of two.
 
 | Consumer | Function | Returns |
 | --- | --- | --- |
