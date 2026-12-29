@@ -1,17 +1,42 @@
 # Getting started
 
-KKSS-Common currently provides a port study and reproducible compatibility checks. The proposed Rust library and npm runtime are still in planning. You can run the numerical checks without building KKSS, installing Rust or running a solver.
+KKSS-Common provides a Rust library and a JavaScript package with a bundled Wasm binary. The same numerical and geometry functions are available in Node, browser modules and workers.
+
+## Try a package build
+
+Download **kkss-common-npm** from a successful GitHub Actions run. Unzip the artifact and install the tarball from your application directory. After publication you can also install the matching version from the registry.
+
+```sh
+npm install ./kkss-common-1.0.1.tgz
+```
+
+In Node.js 22.12 or newer, try a counterclockwise rectangle.
+
+```js
+import { signedDoubleAreas } from 'kkss-common/node'
+
+const xy = new Float64Array([0, 0, 4, 0, 4, 2, 0, 2])
+const offsets = new Uint32Array([0, 4])
+const [twiceArea] = signedDoubleAreas(xy, offsets)
+console.log(twiceArea / 2) // 8
+```
+
+For a webview or worker, initialize once with `await createCommon()` from `kkss-common/web`. You can supply an approved URL or the bytes of `kkss-common/common.wasm` when bundling. See the [package API](https://github.com/loumalouomega/KKSS-Common/blob/master/npm/README.md) for all functions and errors.
 
 ## Run the Vitest suite
 
-Use Node.js 24 and run these commands from the repository root.
+Install rustup and Node.js 24. From the repository root, run the following.
 
 ```sh
 npm ci
+cargo test --locked
 npm test
+npm run test:package
 ```
 
-Each numeric vector has its own test. If a case fails, compare the input, expected result and Node version before updating the reference. [Compatibility checks](./compatibility.md) explains the edge cases.
+The pinned toolchain includes the Wasm target. The build compiles a dependency-free Rust library with an optional Wasm interface and copies the binary and license into the package. Consumers need neither Rust nor an install script.
+
+The package check needs Chrome or Chromium. Set `CHROME_PATH` to the browser executable if necessary. [Compatibility checks](./compatibility.md) explains the edge cases.
 
 ## Compare the four repositories
 

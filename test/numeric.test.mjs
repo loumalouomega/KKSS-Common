@@ -1,3 +1,4 @@
+import * as wasm from '../npm/node.js';
 import { describe, expect, it } from 'vitest';
 import vectors from '../study/numeric-vectors.json';
 
@@ -19,6 +20,8 @@ describe('JavaScript numerical reference', () => {
       }
       // toBe uses Object.is, distinguishing -0 from +0 and accepting NaN.
       expect(Math[op](...args.map(Number))).toBe(Number(result));
+      const kernel = op === "hypot" ? wasm.hypot3 : wasm[op];
+      expect(kernel(...args.map(Number))).toBe(Number(result));
     });
   }
 });

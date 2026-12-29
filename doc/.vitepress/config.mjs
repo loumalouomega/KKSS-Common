@@ -14,6 +14,7 @@ export default defineConfig({
     sidebar: [
       { text: 'Getting started', link: '/getting-started' },
       { text: 'Compatibility checks', link: '/compatibility' },
+      { text: 'Publishing', link: '/releasing' },
       { text: 'Initial port study', link: '/port-study' },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/loumalouomega/KKSS-Common' }],

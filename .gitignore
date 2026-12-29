@@ -2,3 +2,7 @@ node_modules/
 doc/.vitepress/cache/
 doc/.vitepress/dist/
 coverage/
+/target/
+/npm/common.wasm
+/npm/LICENSE
+/*.tgz

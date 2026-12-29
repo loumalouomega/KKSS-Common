@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master, kkss.dev]
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   pull_request:
   workflow_dispatch:
 
@@ -11,11 +12,11 @@ permissions:
 
 concurrency:
   group: common-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   test-docs:
-    name: Vitest and manual
+    name: Rust, Wasm, npm and manual
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,9 +27,16 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - run: cargo test --locked
       - run: npm ci
       - run: npm test
+      - run: npm run test:package
       - run: npm run docs:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kkss-common-npm
+          path: kkss-common-*.tgz
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: kkss-common-docs
@@ -98,3 +106,45 @@ jobs:
             /src/problemtype/sections/analysis.ts
             /src/problemtype/sections/profile.ts
       - run: node study/probe.mjs sources
+
+  publish:
+    name: Publish tested npm tarball
+    needs: [test-docs, geometry]
+    if: github.ref_type == 'tag' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: kkss-common-npm
+          path: release
+      - name: Verify release tag, master ancestry and package identity
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/master
+          tarball="release/kkss-common-$GITHUB_REF_NAME.tgz"
+          tar -xOf "$tarball" package/package.json | node -e '
+            const pkg = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (pkg.name !== "kkss-common" || pkg.version !== process.env.GITHUB_REF_NAME || pkg.private) {
+              throw Error("The tarball and release tag must match");
+            }'
+          npm publish "$tarball" --dry-run --ignore-scripts --access public
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::Missing NPM_TOKEN"; exit 1; }
+          npm publish "release/kkss-common-$GITHUB_REF_NAME.tgz" --ignore-scripts --access public --provenance

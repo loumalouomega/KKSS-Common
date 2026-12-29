@@ -6,20 +6,24 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-008784" /></a>
 </div>
 
-## Current scope
+## What ships
 
-The [initial port study](study/initial-port.md) identifies duplicated code and compares existing behavior across the four projects. The first proposed utilities cover floating-point arithmetic and signed polygon areas. The implementations still live in their original repositories.
+The [Rust library](src/lib.rs) and [npm package](npm/README.md) provide signed polygon areas, rounding, minimum, maximum and three-component vector lengths. Node and browser entry points use the same local Wasm binary. The existing KKSS, CAD, Mesh and Problemtypes implementations remain in place.
 
-[Getting started](doc/getting-started.md) · [Compatibility checks](doc/compatibility.md) · [Release plan](study/initial-port.md#distribution-and-cutover)
+[Getting started](doc/getting-started.md) · [Compatibility checks](doc/compatibility.md) · [Initial study](study/initial-port.md) · [Releasing](doc/releasing.md)
 
-## Run locally
+## Build and test
 
-Use Node.js 24 and npm. The development package is private. There is no published runtime to install yet.
+Install rustup, Node.js 24 and npm. The Rust toolchain file selects the compiler and Wasm target.
 
 ```sh
 npm ci
+cargo test --locked
 npm test
-npm run docs:dev
+npm run test:package
+npm run docs:build
 ```
 
-Run `npm run docs:build` and `npm run docs:preview` to check the static site. CI uploads the built manual as **kkss-common-docs** and checks the geometry probes against the pinned sources.
+Vitest builds the runtime before running the reference and geometry checks. The package check installs the packed tarball offline and exercises Node, Chromium and a module worker. Set `CHROME_PATH` if Chrome or Chromium is outside the standard Linux paths.
+
+The repository root is a private development workspace. CI uploads the publishable tarball as **kkss-common-npm** and the site as **kkss-common-docs**. Only a matching release tag can publish to npm.

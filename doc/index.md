@@ -3,13 +3,13 @@ layout: home
 hero:
   name: KKSS-Common
   text: Shared geometry and numerical tools
-  tagline: Compare how KKSS, CAD, Mesh and Problemtypes handle the same engineering calculations before moving them to Rust and WebAssembly.
+  tagline: Rust and WebAssembly kernels for KKSS, CAD, Mesh and Problemtypes. Try the same calculations in Node, a browser or a worker.
   image:
     src: /logo.png
     alt: Three connected mesh cells above KKSS
   actions:
     - theme: brand
-      text: Run the checks
+      text: Get started
       link: /getting-started
     - theme: alt
       text: Read the port study
@@ -23,8 +23,8 @@ features:
     details: See why two area functions can return different numbers for the same rectangle and still be correct.
     link: /compatibility#signed-area
     linkText: Compare the results
-  - title: Release plan
-    details: Review the proposed Rust library and npm adapter, including the checks required before consumers switch.
-    link: /port-study#distribution-and-cutover
-    linkText: Review the plan
+  - title: Publishing
+    details: See how CI validates the tarball in a clean install and publishes the tested bytes for a matching tag.
+    link: /releasing
+    linkText: Review the release checks
 ---
