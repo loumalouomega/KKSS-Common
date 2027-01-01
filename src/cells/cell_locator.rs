@@ -2,55 +2,17 @@
 //! simplices, shared by the Rust/WASM streamline and particle tracers to mirror
 //! `src/parser/cellLocator.ts` (roadmap item 87 follow-up).
 
+use super::decomposition::{decomposition, meshio_decomposition};
 use crate::hash::{FxHashMap, NodeIndex};
 pub use crate::jsmath::{max_or_last as js_max, min_or_last as js_min};
 pub use crate::vec3::V3;
-use crate::vec3::{cross, dot, sub};
+use crate::vec3::{cross, dot, norm, sub};
 
 pub const CONTAIN_EPS: f64 = 1e-9;
 
-static TRI_TRIS: &[[u8; 3]] = &[[0, 1, 2]];
-static QUAD_TRIS: &[[u8; 3]] = &[[0, 1, 2], [0, 2, 3]];
-static TET_TETS: &[[u8; 4]] = &[[0, 1, 2, 3]];
-static PYRAMID_TETS: &[[u8; 4]] = &[[0, 1, 2, 4], [0, 2, 3, 4]];
-static WEDGE_TETS: &[[u8; 4]] = &[[0, 1, 2, 3], [1, 2, 3, 4], [2, 3, 4, 5]];
-/// meshio++ simplexify of a linear wedge: the meshio wedge node order swaps
-/// VTK corners 1/2 and 4/5 (`MESHIO_TO_VTK_ORDER.wedge`), so its local tet
-/// table maps to these VTK-local sets. Quadratic wedges are unpermuted.
-static MESHIO_WEDGE_TETS: &[[u8; 4]] = &[[0, 2, 1, 3], [2, 1, 3, 5], [1, 3, 5, 4]];
-static HEX_TETS: &[[u8; 4]] = &[
-    [0, 1, 2, 6],
-    [0, 2, 3, 6],
-    [0, 3, 7, 6],
-    [0, 7, 4, 6],
-    [0, 4, 5, 6],
-    [0, 5, 1, 6],
-];
-
-enum Decomp {
-    Tris(&'static [[u8; 3]]),
-    Tets(&'static [[u8; 4]]),
-}
-
-fn decomp_for(cell_type: Option<i32>, meshio: bool) -> Option<Decomp> {
-    match cell_type? {
-        5 | 22 => Some(Decomp::Tris(TRI_TRIS)),
-        9 | 23 | 28 => Some(Decomp::Tris(QUAD_TRIS)),
-        10 | 24 => Some(Decomp::Tets(TET_TETS)),
-        14 | 27 => Some(Decomp::Tets(PYRAMID_TETS)),
-        13 => Some(Decomp::Tets(if meshio { MESHIO_WEDGE_TETS } else { WEDGE_TETS })),
-        26 => Some(Decomp::Tets(WEDGE_TETS)),
-        12 | 25 | 29 => Some(Decomp::Tets(HEX_TETS)),
-        _ => None,
-    }
-}
-
 /// How many tetrahedra and triangles `collect_block` makes of one such cell.
 pub fn simplices_per_cell(cell_type: Option<i32>) -> Option<(usize, usize)> {
-    decomp_for(cell_type, false).map(|d| match d {
-        Decomp::Tets(t) => (t.len(), 0),
-        Decomp::Tris(t) => (0, t.len()),
-    })
+    Some(decomposition(cell_type?)).filter(|d| d.is_split()).map(|d| (d.tets.len(), d.tris.len()))
 }
 
 /// Chained two-argument lengths. Point location depends on this rounding.
@@ -82,6 +44,22 @@ pub fn tri_weights(p: V3, a: V3, b: V3, c: V3) -> Option<[f64; 3]> {
     let w0 = dot(cross(sub(b, p), sub(c, p)), n) / nn;
     let w1 = dot(cross(sub(c, p), sub(a, p)), n) / nn;
     Some([w0, w1, 1.0 - w0 - w1])
+}
+
+/// Barycentric weights of `p` in a tetrahedron (`len` 4) or triangle (`len` 3) whose
+/// corners are `corners`, or `None` when it lies outside. A triangle holds every
+/// point that projects into it.
+#[inline]
+pub fn weights_inside(corners: &[f64; 12], len: u8, p: V3) -> Option<([f64; 4], u8)> {
+    let at = |i: usize| [corners[i * 3], corners[i * 3 + 1], corners[i * 3 + 2]];
+    let inside = |w: &[f64]| w.iter().all(|x| *x >= -CONTAIN_EPS);
+    match len {
+        4 => tet_weights(p, at(0), at(1), at(2), at(3)).filter(|w| inside(w)).map(|w| (w, 4)),
+        3 => tri_weights(p, at(0), at(1), at(2))
+            .filter(|w| inside(w))
+            .map(|[a, b, c]| ([a, b, c, 0.0], 3)),
+        _ => None,
+    }
 }
 
 #[derive(Clone)]
@@ -175,10 +153,9 @@ fn collect_block_flavor(
     tris: &mut Vec<Simplex>,
     meshio: bool,
 ) {
-    let Some(decomp) = decomp_for(vtk_type, meshio) else {
-        return;
-    };
-    if stride == 0 {
+    let split = if meshio { meshio_decomposition } else { decomposition };
+    let decomp = split(vtk_type.unwrap_or(-1));
+    if stride == 0 || !decomp.is_split() {
         return;
     }
     for c in 0..count {
@@ -209,33 +186,27 @@ fn collect_block_flavor(
         if !ok {
             continue;
         }
-        match &decomp {
-            Decomp::Tets(table) => {
-                for t in table.iter() {
-                    build_simplex(&corners, &pts, t, tets);
-                }
-            }
-            Decomp::Tris(table) => {
-                for t in table.iter() {
-                    build_simplex(&corners, &pts, t, tris);
-                }
-            }
+        for t in decomp.tets {
+            build_simplex(&corners, &pts, t, tets);
+        }
+        for t in decomp.tris {
+            build_simplex(&corners, &pts, t, tris);
         }
     }
 }
 
-/// The simplices overlapping each cell of a uniform grid, in ascending order.
+/// The boxes overlapping each cell of a uniform grid, in ascending order.
 ///
 /// One flat list with an offset per grid cell; a grid with far more cells than
-/// simplices (a nearly flat box) keeps a hash map instead, so memory stays bounded.
-pub enum Buckets {
+/// boxes (a nearly flat model) keeps a hash map instead, so memory stays bounded.
+enum Buckets {
     Dense { start: Vec<u32>, items: Vec<u32> },
     Sparse(FxHashMap<i64, Vec<u32>>),
 }
 
 impl Buckets {
-    /// `dims` are the grid's cell counts; `boxes` yields each simplex's bounds.
-    pub fn build<'a, I>(boxes: I, count: usize, origin: V3, h: f64, dims: [i64; 3]) -> Buckets
+    /// `dims` are the grid's cell counts; `boxes` yields each box's bounds.
+    fn build<'a, I>(boxes: I, count: usize, origin: V3, h: f64, dims: [i64; 3]) -> Buckets
     where
         I: Iterator<Item = (&'a V3, &'a V3)> + Clone,
     {
@@ -249,7 +220,7 @@ impl Buckets {
             }
             (lo, hi)
         };
-        // An inverted range (a simplex outside the grid) visits nothing.
+        // An inverted range (a box outside the grid) visits nothing.
         let visit = |f: &mut dyn FnMut(i64, u32)| {
             for (si, (min, max)) in boxes.clone().enumerate() {
                 let (lo, hi) = range(min, max);
@@ -284,9 +255,9 @@ impl Buckets {
         Buckets::Dense { start, items }
     }
 
-    /// `None` when no simplex overlaps the cell.
+    /// `None` when no box overlaps the cell.
     #[inline]
-    pub fn get(&self, key: i64) -> Option<&[u32]> {
+    fn get(&self, key: i64) -> Option<&[u32]> {
         match self {
             Buckets::Dense { start, items } => {
                 let (a, b) = (start[key as usize] as usize, start[key as usize + 1] as usize);
@@ -297,65 +268,85 @@ impl Buckets {
     }
 }
 
-pub struct Locator {
+/// A uniform grid over a list of boxes, with about one grid cell per box.
+pub struct BoxGrid {
     pub cell: f64,
     pub min: V3,
-    pub nx: i64,
-    pub ny: i64,
-    pub nz: i64,
+    pub dims: [i64; 3],
+    /// Length of the diagonal of everything the grid covers.
+    pub diag: f64,
     buckets: Buckets,
 }
 
-impl Locator {
-    #[inline]
-    fn key(&self, ix: i64, iy: i64, iz: i64) -> i64 {
-        (ix * self.ny + iy) * self.nz + iz
-    }
-
-    pub fn build(simplices: &[Simplex]) -> Result<Locator, String> {
-        if simplices.is_empty() {
-            return Err("The mesh has no cell with an interior (triangle, quad or volume cell) to interpolate in.".to_string());
+impl BoxGrid {
+    /// `None` when the boxes cover no length at all, or there are none.
+    pub fn build<'a, I>(boxes: I, count: usize) -> Option<BoxGrid>
+    where
+        I: Iterator<Item = (&'a V3, &'a V3)> + Clone,
+    {
+        if count == 0 {
+            return None;
         }
-        let mut bmin = [f64::INFINITY; 3];
-        let mut bmax = [f64::NEG_INFINITY; 3];
-        for s in simplices {
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        for (lo, hi) in boxes.clone() {
             for a in 0..3 {
-                if s.min[a] < bmin[a] {
-                    bmin[a] = s.min[a];
+                if lo[a] < min[a] {
+                    min[a] = lo[a];
                 }
-                if s.max[a] > bmax[a] {
-                    bmax[a] = s.max[a];
+                if hi[a] > max[a] {
+                    max[a] = hi[a];
                 }
             }
         }
-        let ext = [
-            bmax[0] - bmin[0],
-            bmax[1] - bmin[1],
-            bmax[2] - bmin[2],
-        ];
-        let vol = js_max(ext[0] * ext[1] * ext[2], 0.0);
-        let diag = (ext[0] * ext[0] + ext[1] * ext[1] + ext[2] * ext[2]).sqrt();
-        let count = simplices.len() as f64;
-        let mut h = if vol > 0.0 { (vol / count).cbrt() } else { 0.0 };
-        if !(h > 0.0) {
+        let ext = sub(max, min);
+        let volume = js_max(ext[0] * ext[1] * ext[2], 0.0);
+        let diag = norm(ext);
+        let n = count as f64;
+        let mut cell = if volume > 0.0 { (volume / n).cbrt() } else { 0.0 };
+        if !(cell > 0.0) {
             let area = js_max(ext[0] * ext[1], js_max(ext[1] * ext[2], ext[0] * ext[2]));
-            h = if area > 0.0 { (area / count).sqrt() } else { diag };
+            cell = if area > 0.0 { (area / n).sqrt() } else { diag };
         }
-        if !(h > 0.0) {
-            return Err("The mesh has no cell with an interior (triangle, quad or volume cell) to interpolate in.".to_string());
+        if !(cell > 0.0) {
+            return None;
         }
-        let nx = js_max(1.0, (ext[0] / h).ceil()) as i64;
-        let ny = js_max(1.0, (ext[1] / h).ceil()) as i64;
-        let nz = js_max(1.0, (ext[2] / h).ceil()) as i64;
-        let boxes = simplices.iter().map(|s| (&s.min, &s.max));
-        Ok(Locator {
-            cell: h,
-            min: bmin,
-            nx,
-            ny,
-            nz,
-            buckets: Buckets::build(boxes, simplices.len(), bmin, h, [nx, ny, nz]),
-        })
+        let dims = ext.map(|e| js_max(1.0, (e / cell).ceil()) as i64);
+        let buckets = Buckets::build(boxes, count, min, cell, dims);
+        Some(BoxGrid { cell, min, dims, diag, buckets })
+    }
+
+    /// The boxes overlapping a grid cell, ascending; `None` when there are none.
+    #[inline]
+    pub fn at(&self, [ix, iy, iz]: [i64; 3]) -> Option<&[u32]> {
+        self.buckets.get((ix * self.dims[1] + iy) * self.dims[2] + iz)
+    }
+
+    /// The boxes overlapping the grid cell nearest to `p`.
+    #[inline]
+    pub fn near(&self, p: V3) -> Option<&[u32]> {
+        let mut cell = [0i64; 3];
+        for a in 0..3 {
+            let at = ((p[a] - self.min[a]) / self.cell).floor();
+            let at = js_min((self.dims[a] - 1) as f64, js_max(0.0, at));
+            if at.is_nan() {
+                return None;
+            }
+            cell[a] = at as i64;
+        }
+        self.at(cell)
+    }
+}
+
+pub struct Locator {
+    grid: BoxGrid,
+}
+
+impl Locator {
+    pub fn build(simplices: &[Simplex]) -> Result<Locator, String> {
+        BoxGrid::build(simplices.iter().map(|s| (&s.min, &s.max)), simplices.len())
+            .map(|grid| Locator { grid })
+            .ok_or_else(|| "The mesh has no cell with an interior (triangle, quad or volume cell) to interpolate in.".to_string())
     }
 
     pub fn locate(
@@ -363,61 +354,18 @@ impl Locator {
         simplices: &[Simplex],
         p: V3,
     ) -> Option<(usize, [f64; 4], u8)> {
+        let BoxGrid { cell, min, dims, .. } = self.grid;
+        let slack = cell * 1e-6;
         for a in 0..3 {
-            if !p[a].is_finite() {
+            let far = min[a] + dims[a] as f64 * cell + slack;
+            if !p[a].is_finite() || p[a] < min[a] - slack || p[a] > far {
                 return None;
             }
         }
-        let slack = self.cell * 1e-6;
-        let lim = [self.nx as f64, self.ny as f64, self.nz as f64];
-        for a in 0..3 {
-            if p[a] < self.min[a] - slack || p[a] > self.min[a] + lim[a] * self.cell + slack {
-                return None;
-            }
-        }
-        let ix = js_min(
-            (self.nx - 1) as f64,
-            js_max(0.0, ((p[0] - self.min[0]) / self.cell).floor()),
-        ) as i64;
-        let iy = js_min(
-            (self.ny - 1) as f64,
-            js_max(0.0, ((p[1] - self.min[1]) / self.cell).floor()),
-        ) as i64;
-        let iz = js_min(
-            (self.nz - 1) as f64,
-            js_max(0.0, ((p[2] - self.min[2]) / self.cell).floor()),
-        ) as i64;
-        let key = self.key(ix, iy, iz);
-        let bucket = self.buckets.get(key)?;
-        for &si in bucket {
-            let s = &simplices[si as usize];
-            let len = s.len as usize;
-            let a = [s.p[0], s.p[1], s.p[2]];
-            let b = [s.p[3], s.p[4], s.p[5]];
-            let c = [s.p[6], s.p[7], s.p[8]];
-            let weights = if len == 4 {
-                let d = [s.p[9], s.p[10], s.p[11]];
-                let Some(w) = tet_weights(p, a, b, c, d) else {
-                    continue;
-                };
-                if !w.iter().all(|x| *x >= -CONTAIN_EPS) {
-                    continue;
-                }
-                w
-            } else if len == 3 {
-                let Some(w3) = tri_weights(p, a, b, c) else {
-                    continue;
-                };
-                if !w3.iter().all(|x| *x >= -CONTAIN_EPS) {
-                    continue;
-                }
-                [w3[0], w3[1], w3[2], 0.0]
-            } else {
-                continue;
-            };
-            return Some((si as usize, weights, len as u8));
-        }
-        None
+        self.grid.near(p)?.iter().find_map(|&i| {
+            let s = &simplices[i as usize];
+            weights_inside(&s.p, s.len, p).map(|(weights, len)| (i as usize, weights, len))
+        })
     }
 }
 

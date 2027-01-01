@@ -138,6 +138,12 @@ pub fn max_or_last(a: f64, b: f64) -> f64 {
     }
 }
 
+/// The length as written in many formulas, with no scaling. It overflows early.
+#[inline]
+pub fn hypot3_plain(a: f64, b: f64, c: f64) -> f64 {
+    (a * a + b * b + c * c).sqrt()
+}
+
 /// Max-scaled length without the compensated sum of [`hypot3`]. An infinity
 /// wins over NaN.
 #[inline]

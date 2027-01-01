@@ -34,3 +34,16 @@ pub fn dist2(a: V3, b: V3) -> f64 {
     let d = sub(a, b);
     dot(d, d)
 }
+
+/// Unit normal of a polygon by Newell's method, or `fallback` when it has no area.
+pub fn newell_normal(points: &[V3], fallback: V3) -> V3 {
+    let mut n = [0.0; 3];
+    for (i, a) in points.iter().enumerate() {
+        let b = points[(i + 1) % points.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    let len = crate::jsmath::hypot3_scaled(n[0], n[1], n[2]);
+    if len > 0.0 { n.map(|v| v / len) } else { fallback }
+}

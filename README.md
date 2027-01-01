@@ -15,7 +15,8 @@ The [Rust library](src/lib.rs) holds the kernels that CAD-Preview, Mesh and KKSS
 | `jsmath`, `vec3`, `area` | JavaScript-compatible rounding, minimum and maximum, vector lengths, signed polygon areas |
 | `hash`, `facet` | Fast integer hashing, node-number lookup, and edge and face tables |
 | `surface` | Triangle meshes: welding, components, mass properties, clipping, ray and distance queries, hidden lines |
-| `cells` | Finite element meshes: boundary skin, quality, isosurfaces, display triangles, refinement tables, point location |
+| `cells` | Finite element meshes: boundary skin, quality, isosurfaces, display triangles, refinement and decomposition tables, point location, nodal sampling, averages between nodes and cells |
+| `tensor`, `field_component`, `section_force` | Symmetric tensors and their invariants, one number per field row, forces and moments over a section |
 | `formats` (feature) | STL, OBJ and PLY readers and writers |
 
 The [npm package](npm/README.md) provides signed polygon areas, rounding, minimum, maximum and three-component vector lengths to JavaScript, in Node and the browser, from one local Wasm binary.

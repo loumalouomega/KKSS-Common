@@ -161,6 +161,46 @@ impl NodeIndex {
     }
 }
 
+/// Values by id, filled one at a time. Ids up to [`IdMap::DENSE`] use a table,
+/// any others a hash map.
+pub struct IdMap<T> {
+    table: Vec<Option<T>>,
+    others: FxHashMap<i32, T>,
+}
+
+impl<T> Default for IdMap<T> {
+    fn default() -> Self {
+        IdMap { table: Vec::new(), others: FxHashMap::default() }
+    }
+}
+
+impl<T: Copy> IdMap<T> {
+    /// The largest id kept in the table, which bounds its size.
+    pub const DENSE: i32 = 1 << 20;
+
+    /// Replaces any earlier value.
+    pub fn insert(&mut self, id: i32, value: T) {
+        if (0..=Self::DENSE).contains(&id) {
+            let at = id as usize;
+            if at >= self.table.len() {
+                self.table.resize(at + 1, None);
+            }
+            self.table[at] = Some(value);
+        } else {
+            self.others.insert(id, value);
+        }
+    }
+
+    #[inline]
+    pub fn get(&self, id: i32) -> Option<T> {
+        if (0..=Self::DENSE).contains(&id) {
+            self.table.get(id as usize).copied().flatten()
+        } else {
+            self.others.get(&id).copied()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +222,15 @@ mod tests {
             }
         }
         assert!(seen.len() > 39_900, "{} of 40000 distinct", seen.len());
+    }
+
+    #[test]
+    fn id_map_keeps_the_last_value() {
+        let mut m = IdMap::default();
+        for (id, v) in [(4, 1), (-1, 2), (i32::MAX, 3), (4, 5)] {
+            m.insert(id, v);
+        }
+        assert_eq!([4, -1, i32::MAX, 3, 5, -2].map(|id| m.get(id)), [Some(5), Some(2), Some(3), None, None, None]);
     }
 
     #[test]

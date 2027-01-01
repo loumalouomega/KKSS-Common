@@ -7,11 +7,14 @@
 pub mod area;
 pub mod cells;
 pub mod facet;
+pub mod field_component;
 #[cfg(feature = "formats")]
 pub mod formats;
 pub mod hash;
 pub mod jsmath;
+pub mod section_force;
 pub mod surface;
+pub mod tensor;
 pub mod vec3;
 #[cfg(all(target_arch = "wasm32", feature = "wasm-api"))]
 mod wasm;

@@ -1,13 +1,18 @@
 //! Meshes of numbered nodes and cells, with VTK cell types.
 
 pub mod cell_locator;
+pub mod cell_nodes;
+pub mod decomposition;
 pub mod display;
+pub mod field_average;
 pub mod geom_kernel;
 pub mod iso;
 pub mod metrics;
 pub mod nearest;
+pub mod nodes;
 pub mod quadratic;
 pub mod refine_shared;
+pub mod sampler;
 pub mod skin;
 pub mod surface_defects;
 pub mod surface_tris;
