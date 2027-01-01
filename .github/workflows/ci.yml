@@ -32,7 +32,14 @@ jobs:
       - run: npm test
       - run: npm run test:package
       - name: Check npm publication from the local archive
-        run: npm publish ./kkss-common-*.tgz --dry-run --ignore-scripts --access public
+        run: |
+          # npm refuses even a dry run for a version it already has. The publish job repeats this check at each release.
+          version=$(node -p "require('./npm/package.json').version")
+          if [ "$(npm view "kkss-common@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "kkss-common $version is already published"
+          else
+            npm publish ./kkss-common-*.tgz --dry-run --ignore-scripts --access public
+          fi
       - run: npm run docs:build
       - uses: actions/upload-artifact@v7
         with:
