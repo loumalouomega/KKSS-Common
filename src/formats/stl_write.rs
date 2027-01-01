@@ -224,12 +224,12 @@ pub fn welded_mesh_to_stl_bytes(positions: &[f32], indices: &[u32]) -> Option<Ve
 /// distinct f32 vertex triple's scaled coordinate text is formatted once and
 /// reused by every triangle that names it.
 pub fn scale_stl_bytes(soup: &[f32], factor: f64) -> Vec<u8> {
-    use crate::hash::FxMixHashMap;
+    use crate::hash::{FxMixHashMap, Triple};
     let triangle_count = soup.len() / 9;
     let mut vertex_text: Vec<u8> = Vec::with_capacity(triangle_count * 16);
     let mut vertex_offsets: Vec<u32> = Vec::with_capacity(triangle_count / 2 + 1);
     vertex_offsets.push(0);
-    let mut cache: FxMixHashMap<[u32; 3], u32> = FxMixHashMap::default();
+    let mut cache: FxMixHashMap<Triple<u32>, u32> = FxMixHashMap::default();
     cache.reserve(triangle_count / 2 + 16);
     let mut out: Vec<u8> = Vec::with_capacity(triangle_count * 190 + 32);
     let mut ryu_buf = ryu::Buffer::new();
@@ -241,10 +241,10 @@ pub fn scale_stl_bytes(soup: &[f32], factor: f64) -> Vec<u8> {
         factor: f64,
         text: &mut Vec<u8>,
         offsets: &mut Vec<u32>,
-        cache: &mut FxMixHashMap<[u32; 3], u32>,
+        cache: &mut FxMixHashMap<Triple<u32>, u32>,
         ryu_buf: &mut ryu::Buffer,
     ) -> u32 {
-        let key = [x.to_bits(), y.to_bits(), z.to_bits()];
+        let key = Triple([x.to_bits(), y.to_bits(), z.to_bits()]);
         if let Some(&id) = cache.get(&key) {
             return id;
         }

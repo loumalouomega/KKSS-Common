@@ -4,7 +4,7 @@
 //! unique cut segments. All arithmetic keeps the TS operation order so the
 //! output mesh, face ids, cut points and `crossed` flag are bit-identical.
 
-use crate::hash::{FxHashSet, FxMixHashMap};
+use crate::hash::{FxHashSet, FxMixHashMap, Triple};
 use crate::jsmath::{hypot3, js_round};
 use crate::surface::weld::key_bits;
 
@@ -67,17 +67,17 @@ fn lerp(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
 }
 
 #[inline]
-fn key_for(p: [f64; 3], scale: f64) -> [u64; 3] {
-    [
+fn key_for(p: [f64; 3], scale: f64) -> Triple<u64> {
+    Triple([
         key_bits(js_round(p[0] * scale)),
         key_bits(js_round(p[1] * scale)),
         key_bits(js_round(p[2] * scale)),
-    ]
+    ])
 }
 
 fn add_vertex(
     out: &mut Vec<f32>,
-    map: &mut FxMixHashMap<[u64; 3], u32>,
+    map: &mut FxMixHashMap<Triple<u64>, u32>,
     p: [f64; 3],
     weld_scale: f64,
 ) -> u32 {
@@ -147,11 +147,11 @@ pub fn clip_triangles_to_plane(
     let mut out_positions: Vec<f32> = Vec::new();
     let mut out_indices: Vec<u32> = Vec::new();
     let mut out_face: Vec<u32> = Vec::new();
-    let mut vertex_index: FxMixHashMap<[u64; 3], u32> = FxMixHashMap::default();
+    let mut vertex_index: FxMixHashMap<Triple<u64>, u32> = FxMixHashMap::default();
     vertex_index.reserve(positions.len() / 3 + 16);
 
     let mut cut_segments: Vec<f64> = Vec::new();
-    let mut cut_seen: FxHashSet<([u64; 3], [u64; 3])> = FxHashSet::default();
+    let mut cut_seen: FxHashSet<(Triple<u64>, Triple<u64>)> = FxHashSet::default();
     let triangle_count = indices.len() / 3;
     let mut crossed = false;
 

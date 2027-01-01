@@ -4,7 +4,7 @@
 //! exactly when the three rounded doubles print the same, i.e. are equal as
 //! numbers with -0 == 0 and every NaN alike. That is the key here, as bits.
 
-use crate::hash::FxMixHashMap;
+use crate::hash::{FxMixHashMap, Triple};
 use crate::jsmath::js_round;
 
 #[inline]
@@ -27,22 +27,28 @@ pub fn weld(soup: &[f32], inv: f64) -> Welded {
     let corners = (soup.len() / 9) * 3;
     let mut indices = Vec::with_capacity(corners);
     let mut positions: Vec<f32> = Vec::with_capacity(corners * 3 / 2);
-    let mut seen: FxMixHashMap<[u64; 3], u32> = FxMixHashMap::default();
+    let mut seen: FxMixHashMap<Triple<u64>, u32> = FxMixHashMap::default();
     seen.reserve(corners / 2 + 16);
     for c in 0..corners {
         let x = soup[c * 3];
         let y = soup[c * 3 + 1];
         let z = soup[c * 3 + 2];
-        let key = [
+        let key = Triple([
             key_bits(js_round(x as f64 * inv)),
             key_bits(js_round(y as f64 * inv)),
             key_bits(js_round(z as f64 * inv)),
-        ];
-        let next = (positions.len() / 3) as u32;
-        let idx = *seen.entry(key).or_insert_with(|| {
-            positions.extend_from_slice(&[x, y, z]);
-            next
-        });
+        ]);
+        // Most corners are already known, so this avoids `entry`, whose call the
+        // compiler does not inline here.
+        let idx = match seen.get(&key) {
+            Some(&idx) => idx,
+            None => {
+                let next = (positions.len() / 3) as u32;
+                positions.extend_from_slice(&[x, y, z]);
+                seen.insert(key, next);
+                next
+            }
+        };
         indices.push(idx);
     }
     Welded { positions, indices }

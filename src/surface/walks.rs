@@ -9,7 +9,7 @@
 //! FMA, so every dot product matches bit for bit.
 
 use crate::surface::edges::{EdgeIds, EdgeTable};
-use crate::hash::FxMixHashMap;
+use crate::hash::{FxMixHashMap, Triple};
 use crate::jsmath::{hypot3, js_round};
 
 #[inline]
@@ -221,7 +221,7 @@ pub fn canon_facets(pos: &[f64], corners: &[u32], eps: f64, cos_tol: f64, region
             v.to_bits()
         }
     };
-    let mut canon: FxMixHashMap<[u64; 3], u32> = FxMixHashMap::default();
+    let mut canon: FxMixHashMap<Triple<u64>, u32> = FxMixHashMap::default();
     canon.reserve(pos.len() / 3 + 16);
     let mut tri_canon: Vec<u32> = Vec::with_capacity(n * 3);
     let mut normals: Vec<f64> = Vec::with_capacity(n * 3);
@@ -229,7 +229,7 @@ pub fn canon_facets(pos: &[f64], corners: &[u32], eps: f64, cos_tol: f64, region
     for t in 0..n {
         for k in 0..3 {
             let v = corners[t * 3 + k] as usize;
-            let key = [bits(js_round(pos[v * 3] / eps)), bits(js_round(pos[v * 3 + 1] / eps)), bits(js_round(pos[v * 3 + 2] / eps))];
+            let key = Triple([bits(js_round(pos[v * 3] / eps)), bits(js_round(pos[v * 3 + 1] / eps)), bits(js_round(pos[v * 3 + 2] / eps))]);
             let id = *canon.entry(key).or_insert_with(|| {
                 next += 1;
                 next - 1

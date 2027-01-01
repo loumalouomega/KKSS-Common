@@ -3,7 +3,7 @@
 //! maps; the keys here are not attacker-chosen in any way that matters.
 
 use std::collections::{HashMap, HashSet};
-use std::hash::{BuildHasherDefault, Hasher};
+use std::hash::{BuildHasherDefault, Hash, Hasher};
 
 #[derive(Default, Clone, Copy)]
 pub struct FxHasher(u64);
@@ -98,6 +98,20 @@ impl Hasher for FxMixHasher {
 }
 
 pub type FxMixHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxMixHasher>>;
+
+/// Three integers as one map key, hashed word by word. The standard array hash
+/// adds a length and goes through the byte path instead.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Triple<T>(pub [T; 3]);
+
+impl<T: Copy + Into<u64>> Hash for Triple<T> {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for v in self.0 {
+            state.write_u64(v.into());
+        }
+    }
+}
 
 /// Node-id to 0-based index lookup. Dense id spaces (the common 1..N Kratos
 /// case) use a direct table; sparse/negative ids fall back to an FxHashMap.
