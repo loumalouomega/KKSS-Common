@@ -1,0 +1,20 @@
+name: Release tag name
+
+# Releases start from tags such as 1.2.3, see ci.yml. A v1.2.3 tag would
+# otherwise start nothing and look like a release that is still on its way.
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions: {}
+
+jobs:
+  refuse:
+    name: Refuse a tag with a leading v
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Explain the expected tag
+        run: |
+          echo "::error::$GITHUB_REF_NAME does not publish anything. Push ${GITHUB_REF_NAME#v} on the same commit instead."
+          exit 1
