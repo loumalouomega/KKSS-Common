@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8' });
@@ -11,3 +11,6 @@ const target = 'wasm32-unknown-unknown';
 cargo('rustc', '--locked', '--release', '--target', target, '--features', 'wasm-api', '--crate-type', 'cdylib');
 copyFileSync(join(metadata.target_directory, target, 'release/kkss_common.wasm'), 'npm/common.wasm');
 copyFileSync('LICENSE', 'npm/LICENSE');
+// The TypeScript modules the viewers share. They need no Wasm.
+rmSync('npm/lib', { recursive: true, force: true });
+execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', '.'], { stdio: 'inherit' });

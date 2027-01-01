@@ -1,7 +1,7 @@
 {
   "name": "kkss-common",
-  "version": "1.0.3",
-  "description": "Rust and WebAssembly numeric and polygon kernels for KKSS",
+  "version": "1.1.0",
+  "description": "Rust and WebAssembly geometry kernels and TypeScript modules shared by the KKSS viewers",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -10,7 +10,7 @@
     "directory": "npm"
   },
   "engines": { "node": ">=22.12" },
-  "files": ["*.js", "*.d.ts", "common.wasm", "LICENSE"],
+  "files": ["*.js", "*.d.ts", "lib", "common.wasm", "LICENSE"],
   "types": "./node.d.ts",
   "exports": {
     ".": {
@@ -20,7 +20,14 @@
     },
     "./node": "./node.js",
     "./web": "./web.js",
-    "./common.wasm": "./common.wasm"
+    "./common.wasm": "./common.wasm",
+    "./menuFolds": { "types": "./lib/menuFolds.d.ts", "default": "./lib/menuFolds.js" },
+    "./navigationCube": { "types": "./lib/navigationCube.d.ts", "default": "./lib/navigationCube.js" },
+    "./panelNavigation": { "types": "./lib/panelNavigation.d.ts", "default": "./lib/panelNavigation.js" },
+    "./ribbonTools": { "types": "./lib/ribbonTools.d.ts", "default": "./lib/ribbonTools.js" },
+    "./sizeExpr": { "types": "./lib/sizeExpr.d.ts", "default": "./lib/sizeExpr.js" },
+    "./runReceipt": { "types": "./lib/runReceipt.d.ts", "default": "./lib/runReceipt.js" },
+    "./companionProbe": { "types": "./lib/companionProbe.d.ts", "default": "./lib/companionProbe.js" }
   },
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" }
 }

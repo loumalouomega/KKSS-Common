@@ -19,7 +19,7 @@ The [Rust library](src/lib.rs) holds the kernels that CAD-Preview, Mesh and KKSS
 | `tensor`, `field_component`, `section_force` | Symmetric tensors and their invariants, one number per field row, forces and moments over a section |
 | `formats` (feature) | STL, OBJ and PLY readers and writers |
 
-The [npm package](npm/README.md) provides signed polygon areas, rounding, minimum, maximum and three-component vector lengths to JavaScript, in Node and the browser, from one local Wasm binary.
+The [npm package](npm/README.md) provides signed polygon areas, rounding, minimum, maximum and three-component vector lengths to JavaScript, in Node and the browser, from one local Wasm binary. It also carries the [TypeScript modules](npm/README.md#typescript-modules) that CAD-Preview, Mesh and KKSS-Problemtypes share, compiled from [ts](ts/).
 
 [Getting started](doc/getting-started.md) · [Compatibility checks](doc/compatibility.md) · [Initial study](study/initial-port.md) · [Releasing](doc/releasing.md)
 

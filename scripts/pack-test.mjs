@@ -8,10 +8,13 @@ import { chromium } from 'playwright-core';
 
 const [pkg] = JSON.parse(execFileSync('npm', ['pack', './npm', '--json'], { encoding: 'utf8' }));
 assert.equal(pkg.name, 'kkss-common');
+const webviewModules = ['menuFolds', 'navigationCube', 'panelNavigation', 'ribbonTools', 'sizeExpr'];
+const modules = [...webviewModules, 'runReceipt', 'companionProbe'];
 assert.deepEqual(pkg.files.map(f => f.path).sort(), [
   'LICENSE', 'README.md', 'bind.js', 'common.wasm', 'node.d.ts', 'node.js',
   'package.json', 'web.d.ts', 'web.js',
-]);
+  ...modules.flatMap(name => [`lib/${name}.js`, `lib/${name}.d.ts`]),
+].sort());
 const cwd = mkdtempSync(join(tmpdir(), 'kkss-consumer-'));
 try {
   writeFileSync(join(cwd, 'package.json'), '{"private":true}');
@@ -28,7 +31,20 @@ try {
     const api = await createCommon(readFileSync(require.resolve('kkss-common/common.wasm')));
     assert.equal(api.round(-1.5), -1);
     assert.equal(signedDoubleAreas(new Float64Array([0,0,4,0,0,2]), new Uint32Array([0,3]))[0], 8);
+    for (const name of ${JSON.stringify(modules)}) {
+      assert.deepEqual(Object.keys(await import('kkss-common/' + name)).sort(), Object.keys(require('kkss-common/' + name)).filter(key => key !== '__esModule').sort());
+    }
+    assert.equal(require('kkss-common/sizeExpr').parseSizeExpr('0.5*h', ['h']).evaluate({ h: 4 }), 2);
   `], { cwd, stdio: 'inherit' });
+  // The types must resolve from the installed package, as in the viewers.
+  writeFileSync(join(cwd, 'types.ts'), modules.map(name => `import * as ${name} from 'kkss-common/${name}';`).join('\n') + `
+    const receipt: runReceipt.ExecutionReceipt | undefined = runReceipt.parseExecutionReceipt('{}', '.');
+    const value: number = sizeExpr.parseSizeExpr('1', []).evaluate({});
+    const folded: boolean = menuFolds.isUnfolded(document.body);
+    export { receipt, value, folded, navigationCube, panelNavigation, ribbonTools, companionProbe };
+  `);
+  execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--ignoreConfig', '--module', 'ESNext',
+    '--moduleResolution', 'Bundler', '--target', 'ES2021', '--lib', 'ES2021,DOM', '--types', '', 'types.ts'], { cwd, stdio: 'inherit' });
 
   const executablePath = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
   const browser = await chromium.launch({ executablePath });
@@ -46,7 +62,7 @@ try {
         const api = await createCommon();
         postMessage(api.hypot3(3, 4, 12));
       ` });
-      if (!['bind.js', 'web.js', 'common.wasm'].includes(file)) return route.fulfill({ status: 404 });
+      if (!['bind.js', 'web.js', 'common.wasm', ...webviewModules.map(name => `lib/${name}.js`)].includes(file)) return route.fulfill({ status: 404 });
       return route.fulfill({ path: join(cwd, 'node_modules', pkg.name, file) });
     });
     await page.goto('https://common.test/');
@@ -63,6 +79,23 @@ try {
       return { area, length, missing };
     });
     assert.deepEqual(result, { area: 16, length: 13, missing: true });
+    // The webview modules load without a bundler and work on a real page.
+    const folds = await page.evaluate(async names => {
+      const loaded = await Promise.all(names.map(name => import(`./lib/${name}.js`)));
+      const menu = () => {
+        document.body.innerHTML = '<div id="menu"><details class="tb-fold" data-fold="a"><summary>A</summary><button>x</button></details></div>';
+        loaded[0].rememberFolds(document.querySelector('#menu'), 'folds');
+        return document.querySelector('details');
+      };
+      const first = menu();
+      const button = first.querySelector('button');
+      const shut = loaded[0].isUnfolded(button);
+      const toggled = new Promise(resolve => first.addEventListener('toggle', resolve, { once: true }));
+      first.open = true;
+      await toggled;
+      return { shut, open: loaded[0].isUnfolded(button), remembered: menu().open };
+    }, webviewModules);
+    assert.deepEqual(folds, { shut: false, open: true, remembered: true });
   } finally {
     await browser.close();
   }
