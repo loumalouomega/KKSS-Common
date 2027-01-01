@@ -7,11 +7,12 @@ description = "Numerical and planar geometry kernels for the KKSS family"
 repository = "https://github.com/loumalouomega/KKSS-Common"
 publish = false
 
-[lib]
-crate-type = ["rlib", "cdylib"]
-
 [features]
+formats = ["dep:ryu"]
 wasm-api = []
+
+[dependencies]
+ryu = { version = "=1.0.23", optional = true }
 
 [profile.release]
 opt-level = "s"

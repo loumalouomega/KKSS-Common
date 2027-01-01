@@ -18,4 +18,12 @@ Branch and pull request runs never publish. If a release fails, check `npm view 
 
 ## Rust consumers
 
-The Rust library is built from the same commit, with the Wasm adapter disabled by default. Cargo registry publication is disabled. Consumers can pin the reviewed Git revision independently of npm once their compatibility checks pass.
+CAD-Preview and Mesh pin an exact commit of this repository in `Cargo.toml` and commit `Cargo.lock`. They need no npm release. The Wasm adapter is off by default and `formats` is opt-in. Cargo registry publication is disabled.
+
+To change a shared kernel:
+
+1. Change it here and run `cargo test --locked --all-features`.
+2. In the consumer, set `rev` to the new commit, run `cargo update -p kkss-common`, rebuild the Wasm core and run its parity tests. They compare every kernel with its TypeScript twin.
+3. Merge here with a merge commit, so the pinned commit stays on `master`.
+
+Results must stay identical bit for bit. Functions that round differently keep different names, see `src/jsmath.rs`.

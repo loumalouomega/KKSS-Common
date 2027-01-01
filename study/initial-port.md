@@ -1,5 +1,7 @@
 # First shared Rust and Wasm kernels
 
+> This is the study from before the first release. CAD-Preview and Mesh have since moved their shared kernels here and pin this repository by commit. The [README](https://github.com/loumalouomega/KKSS-Common#what-ships) lists what it holds now. The different vector lengths below are kept as separate functions in `jsmath`, and tests compare each with the code it replaced.
+
 **Recommendation.** Start with two small modules in one Rust library. Use numeric helpers directly from Rust in CAD and Mesh. Expose a batched signed-area operation to JavaScript through a thin Wasm adapter. This gives the first npm release a real use in all four projects and tests both distribution paths. It also avoids calling another Wasm instance for every vertex in an existing Rust loop.
 
 The first release should be additive. Keep all existing kernels, TypeScript fallbacks, pinned dependencies and generated assets in place until the release and npm package have been tested from outside this repository.
