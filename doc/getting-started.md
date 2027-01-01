@@ -7,7 +7,7 @@ KKSS-Common provides a Rust library and a JavaScript package with a bundled Wasm
 Download **kkss-common-npm** from a successful GitHub Actions run. Unzip the artifact and install the tarball from your application directory. After publication you can also install the matching version from the registry.
 
 ```sh
-npm install ./kkss-common-1.0.3.tgz
+npm install ./kkss-common-1.1.0.tgz
 ```
 
 In Node.js 22.12 or newer, try a counterclockwise rectangle.
@@ -34,7 +34,7 @@ npm test
 npm run test:package
 ```
 
-The pinned toolchain includes the Wasm target. The build compiles the Rust library, which has no dependencies by default, with an optional Wasm interface and copies the binary and license into the package. Consumers need neither Rust nor an install script.
+The pinned toolchain includes the Wasm target. The build compiles the Rust library, which has no dependencies by default, with an optional Wasm interface and copies the binary and license into the package. It also compiles the shared TypeScript modules in `ts/` to `npm/lib/`. Consumers need neither Rust nor an install script.
 
 The package check needs Chrome or Chromium. Set `CHROME_PATH` to the browser executable if necessary. [Compatibility checks](./compatibility.md) explains the edge cases.
 

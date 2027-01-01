@@ -5,4 +5,5 @@ coverage/
 /target/
 /npm/common.wasm
 /npm/LICENSE
+/npm/lib/
 /*.tgz
