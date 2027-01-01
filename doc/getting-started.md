@@ -29,12 +29,12 @@ Install rustup and Node.js 24. From the repository root, run the following.
 
 ```sh
 npm ci
-cargo test --locked
+cargo test --locked --all-features
 npm test
 npm run test:package
 ```
 
-The pinned toolchain includes the Wasm target. The build compiles a dependency-free Rust library with an optional Wasm interface and copies the binary and license into the package. Consumers need neither Rust nor an install script.
+The pinned toolchain includes the Wasm target. The build compiles the Rust library, which has no dependencies by default, with an optional Wasm interface and copies the binary and license into the package. Consumers need neither Rust nor an install script.
 
 The package check needs Chrome or Chromium. Set `CHROME_PATH` to the browser executable if necessary. [Compatibility checks](./compatibility.md) explains the edge cases.
 

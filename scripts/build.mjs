@@ -7,6 +7,7 @@ const metadata = JSON.parse(cargo('metadata', '--locked', '--no-deps', '--format
 const pkg = JSON.parse(readFileSync('npm/package.json', 'utf8'));
 if (pkg.version !== metadata.packages[0].version) throw Error('Rust and npm versions differ');
 const target = 'wasm32-unknown-unknown';
-cargo('build', '--locked', '--release', '--target', target, '--features', 'wasm-api');
+// The library target is an rlib for the Rust consumers; only this build makes it a Wasm module.
+cargo('rustc', '--locked', '--release', '--target', target, '--features', 'wasm-api', '--crate-type', 'cdylib');
 copyFileSync(join(metadata.target_directory, target, 'release/kkss_common.wasm'), 'npm/common.wasm');
 copyFileSync('LICENSE', 'npm/LICENSE');
