@@ -13,6 +13,9 @@ use crate::surface::walks::normal_cos;
 const DEPTH_EPSILON_FRACTION: f64 = 1e-6;
 const DEGENERATE_FRACTION: f64 = 1e-9;
 const MIN_RUN_FRACTION: f64 = 1e-6;
+/// Sine of the angle under which a triangle counts as seen edge-on. Well above
+/// the tilt that f32 coordinates give the walls of a hole seen along its axis.
+const EDGE_ON_SINE: f64 = 1e-3;
 
 pub struct Basis {
     right: [f64; 3],
@@ -130,9 +133,23 @@ struct FeatureEdges {
     crease: u32,
 }
 
-/// `buildEdgeAdjacency` + `selectFeatureEdges`: open, non-manifold and crease
-/// edges in first-seen order and orientation.
-fn feature_edges(indices: &[u32], normals: &[f32], faces: Option<&[u32]>, crease_cos: f64, tangent_cos: f64) -> FeatureEdges {
+/// True for a triangle whose normal has a component along `forward`.
+fn faces_forward(normals: &[f32], t: usize, forward: &[f64; 3]) -> bool {
+    let n = [normals[t * 3] as f64, normals[t * 3 + 1] as f64, normals[t * 3 + 2] as f64];
+    dot(n, forward) > EDGE_ON_SINE * hypot3(n[0], n[1], n[2])
+}
+
+/// `buildEdgeAdjacency` + `selectFeatureEdges`: open, non-manifold, crease and
+/// contour edges (one side faces the viewer, the other does not) in first-seen
+/// order and orientation.
+fn feature_edges(
+    indices: &[u32],
+    normals: &[f32],
+    faces: Option<&[u32]>,
+    crease_cos: f64,
+    tangent_cos: f64,
+    forward: &[f64; 3],
+) -> FeatureEdges {
     struct Edge {
         ends: (u32, u32),
         first: u32,
@@ -171,10 +188,11 @@ fn feature_edges(indices: &[u32], normals: &[f32], faces: Option<&[u32]>, crease
                 Some(f) => f[t0] != f[t1] && !(cos > tangent_cos),
                 None => !(cos > crease_cos),
             };
-            if !is_crease {
+            if is_crease {
+                out.crease += 1;
+            } else if faces_forward(normals, t0, forward) == faces_forward(normals, t1, forward) {
                 continue;
             }
-            out.crease += 1;
         }
         out.ends.push(e.ends);
     }
@@ -425,7 +443,7 @@ pub fn hidden_line_drawing(
     let min_run = MIN_RUN_FRACTION * js_max(projected.span_xy, 1.0);
 
     let normals = triangle_normals(positions, indices);
-    let feature = feature_edges(indices, &normals, faces, crease_cos, tangent_cos);
+    let feature = feature_edges(indices, &normals, faces, crease_cos, tangent_cos, &basis.forward);
     let grid = Grid::build(indices, points);
     let scene = Scene { indices, normals: &normals, points, basis, epsilon };
 
@@ -485,5 +503,61 @@ pub fn hidden_line_drawing(
         visible,
         hidden,
         counts: [feature.ends.len() as u32, feature.interior, feature.crease, grid.skipped],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A closed drum of radius 10 along Y, from y = 0 to 40, with the faces
+    /// bottom, top and wall, and its axis at `x`.
+    fn drum(sides: u32, x: f32) -> (Vec<f32>, Vec<u32>, Vec<u32>) {
+        let (mut positions, mut indices, mut faces) = (vec![x, 0.0, 0.0, x, 40.0, 0.0], Vec::new(), Vec::new());
+        for i in 0..sides {
+            let a = i as f64 * std::f64::consts::TAU / sides as f64;
+            let (px, pz) = ((x as f64 + 10.0 * a.cos()) as f32, (10.0 * a.sin()) as f32);
+            positions.extend([px, 0.0, pz, px, 40.0, pz]);
+            let (b0, t0) = (2 + 2 * i, 3 + 2 * i);
+            let (b1, t1) = (2 + 2 * ((i + 1) % sides), 3 + 2 * ((i + 1) % sides));
+            indices.extend([0, b0, b1, 1, t1, t0, b0, t0, t1, b0, t1, b1]);
+            faces.extend([0, 1, 2, 2]);
+        }
+        (positions, indices, faces)
+    }
+
+    fn draw(mesh: &(Vec<f32>, Vec<u32>, Vec<u32>), basis: [f64; 9]) -> HiddenLines {
+        let cos = |deg: f64| deg.to_radians().cos();
+        hidden_line_drawing(&mesh.0, &mesh.1, Some(&mesh.2), &Basis::from_flat(&basis), cos(35.0), cos(13.0), None, (0, 1))
+    }
+
+    const FROM_Z: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    const FROM_Y: [f64; 9] = [1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0];
+
+    /// Full-height runs at the two ends of the drum's diameter.
+    fn sides_of(runs: &[f64], x: f64) -> usize {
+        runs.chunks_exact(4)
+            .filter(|r| (r[1] - r[3]).abs() > 39.9 && ((r[0] - x).abs() - 10.0).abs() < 0.1 && ((r[2] - x).abs() - 10.0).abs() < 0.1)
+            .count()
+    }
+
+    #[test]
+    fn a_smooth_wall_shows_its_outline_from_the_side() {
+        // 72 sides stand under the tangent threshold, and 74 put a facet edge-on.
+        for sides in [72, 74] {
+            let out = draw(&drum(sides, 0.0), FROM_Z);
+            assert_eq!(sides_of(&out.visible, 0.0), 2, "{sides}");
+            assert_eq!(sides_of(&out.hidden, 0.0), 0, "{sides}");
+            assert_eq!(out.counts[0], 2 * sides + 2, "{sides}");
+            assert_eq!(out.counts[2], 2 * sides, "the outline is no crease");
+        }
+    }
+
+    #[test]
+    fn a_wall_seen_along_its_axis_adds_nothing() {
+        // The coordinates' rounding tilts the wall's facets to either side.
+        for x in [0.0, 3000.0] {
+            assert_eq!(draw(&drum(72, x), FROM_Y).counts[0], 144, "{x}");
+        }
     }
 }
